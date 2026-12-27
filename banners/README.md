@@ -1,0 +1,1 @@
+# Banners do canal ECOS\n\nColoque nesta pasta imagens JPEG ou PNG para o banner do canal. Requisitos: proporção 16:9, pelo menos 2048×1152 e no máximo 6 MB.\n\nPara solicitar uma troca, atualize `comando.txt` na raiz com uma linha neste formato:\n\n`troque o banner para nome-do-arquivo.jpg`\n
