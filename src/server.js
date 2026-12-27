@@ -46,6 +46,25 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "ECOS YouTube Automation", missing, authorized: Boolean(currentRefreshToken()) });
 });
 
+app.get("/channel/verify", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!isAdmin(req.get("x-admin-token"))) return res.status(401).json({ ok: false, error: "Não autorizado." });
+  const refreshToken = currentRefreshToken();
+  if (!refreshToken) return res.status(401).json({ ok: false, error: "GOOGLE_REFRESH_TOKEN ausente." });
+  try {
+    const auth = oauthClient();
+    auth.setCredentials({ refresh_token: refreshToken });
+    const youtube = google.youtube({ version: "v3", auth });
+    const response = await youtube.channels.list({ part: ["id", "snippet"], mine: true });
+    const channel = response.data.items?.[0];
+    if (!channel) return res.status(404).json({ ok: false, error: "Nenhum canal encontrado para a conta autorizada." });
+    return res.json({ ok: true, verified: true, channelId: channel.id, channelTitle: channel.snippet?.title || null });
+  } catch (err) {
+    console.error("Channel verification:", err.message);
+    return res.status(502).json({ ok: false, verified: false, error: "O Google não confirmou o acesso ao canal. Verifique as credenciais e permissões." });
+  }
+});
+
 app.post("/auth/google", (req, res) => {
   if (missing.length) return res.status(503).send("Configuração incompleta no Render.");
   if (!isAdmin(req.body.key)) return res.status(401).send("Não autorizado.");
