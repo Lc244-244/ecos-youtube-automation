@@ -1,8 +1,13 @@
 const express = require("express");
 const { google } = require("googleapis");
 const crypto = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const multer = require("multer");
 
 const app = express();
+const upload = multer({ dest: os.tmpdir(), limits: { fileSize: 6 * 1024 * 1024 }, fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png"].includes(file.mimetype)) });
 app.disable("x-powered-by");
 
 const required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "SESSION_SECRET"];
@@ -64,6 +69,39 @@ app.get("/oauth2callback", async (req, res) => {
   } catch (err) {
     console.error("Falha no callback OAuth:", err.message);
     res.status(500).send("Não foi possível concluir a autorização.");
+  }
+});
+
+app.post("/channel/banner", upload.single("banner"), async (req, res) => {
+  const tokens = app.locals.oauthTokens;
+  if (!tokens) return res.status(401).json({ ok: false, error: "Canal ainda não autorizado." });
+  if (!req.file) return res.status(400).json({ ok: false, error: "Envie um arquivo JPEG ou PNG de até 6 MB no campo banner." });
+
+  try {
+    const auth = oauthClient();
+    auth.setCredentials(tokens);
+    const youtube = google.youtube({ version: "v3", auth });
+    const channelResponse = await youtube.channels.list({ part: ["id"], mine: true });
+    const channelId = channelResponse.data.items?.[0]?.id;
+    if (!channelId) throw new Error("Nenhum canal foi encontrado na conta autorizada.");
+
+    const bannerResponse = await youtube.channelBanners.insert({
+      media: { mimeType: req.file.mimetype, body: fs.createReadStream(req.file.path) }
+    });
+    const bannerUrl = bannerResponse.data.url;
+    if (!bannerUrl) throw new Error("Google não retornou a URL do banner enviado.");
+
+    await youtube.channels.update({
+      part: ["brandingSettings"],
+      requestBody: { id: channelId, brandingSettings: { image: { bannerExternalUrl: bannerUrl } } }
+    });
+
+    res.json({ ok: true, message: "Banner atualizado.", channelId });
+  } catch (err) {
+    console.error("Falha ao atualizar banner:", err.message);
+    res.status(500).json({ ok: false, error: "Falha ao atualizar banner pela YouTube Data API." });
+  } finally {
+    fs.promises.unlink(req.file.path).catch(() => {});
   }
 });
 
