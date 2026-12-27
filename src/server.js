@@ -10,7 +10,8 @@ const app = express();
 const upload = multer({ dest: os.tmpdir(), limits: { fileSize: 6 * 1024 * 1024 }, fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png"].includes(file.mimetype)) });
 app.disable("x-powered-by");
 
-const required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "SESSION_SECRET", "ADMIN_API_TOKEN"];
+const required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "ADMIN_API_TOKEN"];
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const missing = required.filter((key) => !process.env[key]);
 
 function oauthClient() {
@@ -37,8 +38,12 @@ app.get("/auth/google", (req, res) => {
     return res.status(503).json({ ok: false, error: "Configuração incompleta", missing });
   }
 
-  const state = crypto.randomBytes(24).toString("hex");
-  sessions.set(state, { createdAt: Date.now() });
+  const now = Date.now();
+  for (const [key, value] of sessions) {
+    if (now - value.createdAt > OAUTH_STATE_TTL_MS) sessions.delete(key);
+  }
+  const state = crypto.randomBytes(32).toString("hex");
+  sessions.set(state, { createdAt: now });
 
   const url = oauthClient().generateAuthUrl({
     access_type: "offline",
@@ -52,9 +57,10 @@ app.get("/auth/google", (req, res) => {
 });
 
 app.get("/oauth2callback", async (req, res) => {
+  res.set("Cache-Control", "no-store");
   const { code, state, error } = req.query;
   if (error) return res.status(400).send("Autorização Google cancelada ou recusada.");
-  if (!state || !sessions.has(String(state))) {
+  if (!code || !state || !sessions.has(String(state))) {
     return res.status(400).send("Estado OAuth inválido ou expirado.");
   }
 
@@ -119,6 +125,7 @@ app.post("/channel/banner", (req, res, next) => {
 });
 
 app.get("/auth/status", (_req, res) => {
+  res.set("Cache-Control", "no-store");
   const tokens = app.locals.oauthTokens;
   res.json({
     authorized: Boolean(tokens && (tokens.refresh_token || tokens.access_token)),
