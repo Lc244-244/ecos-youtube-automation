@@ -41,6 +41,7 @@ jobs:
           echo "Arquivo selecionado: $caminho ($tamanho bytes)"
 
       - name: Enviar banner ao serviço ECOS
+        if: steps.comando.outputs.arquivo != ''
         env:
           ADMIN_TOKEN: ${{ secrets.ECOS_ADMIN_API_TOKEN }}
           ARQUIVO: ${{ steps.comando.outputs.arquivo }}
