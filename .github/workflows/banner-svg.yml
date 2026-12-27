@@ -17,7 +17,7 @@ jobs:
           fetch-depth: 0
       - name: Converter e enviar
         env:
-          URL: ${{ vars.ECOS_SERVICE_URL }}
+          URL: ${{ vars.ECOS_SERVICE_URL || 'https://ecos-youtube-automation.onrender.com' }}
           TOKEN: ${{ secrets.ECOS_ADMIN_API_TOKEN }}
           ANTES: ${{ github.event.before }}
           ARQUIVO: ${{ inputs.arquivo }}
