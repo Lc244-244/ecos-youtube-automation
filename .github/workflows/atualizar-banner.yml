@@ -23,6 +23,10 @@ jobs:
         run: |
           set -euo pipefail
           comando="$(tr -d '\r' < comando.txt | xargs)"
+          if [[ -z "$comando" || "$comando" == \#* ]]; then
+            echo "Nenhum comando de troca pendente."
+            exit 0
+          fi
           if [[ "$comando" =~ ^troque[[:space:]]+o[[:space:]]+banner[[:space:]]+para[[:space:]]+([A-Za-z0-9._-]+\.(jpg|jpeg|png))$ ]]; then
             arquivo="${BASH_REMATCH[1]}"
           else
