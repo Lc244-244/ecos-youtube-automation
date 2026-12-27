@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#050b18"/><stop offset=".52" stop-color="#101d35"/><stop offset="1" stop-color="#050812"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#1c8da5" stop-opacity=".42"/><stop offset="1" stop-color="#1c8da5" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b58b45"/><stop offset=".5" stop-color="#f4d99a"/><stop offset="1" stop-color="#a97836"/></linearGradient>
+    <pattern id="stars" width="170" height="150" patternUnits="userSpaceOnUse"><circle cx="18" cy="22" r="2" fill="#d5e9f5" opacity=".55"/><circle cx="102" cy="66" r="1.5" fill="#e7d6ad" opacity=".65"/><circle cx="145" cy="128" r="1" fill="#d5e9f5" opacity=".45"/></pattern>
+  </defs>
+  <rect width="2560" height="1440" fill="url(#bg)"/><rect width="2560" height="1440" fill="url(#stars)"/>
+  <ellipse cx="1280" cy="720" rx="1050" ry="510" fill="url(#glow)"/>
+  <path d="M0 1080 Q640 780 1280 1080 T2560 1080 V1440 H0Z" fill="#030711" opacity=".72"/>
+  <path d="M0 1170 Q640 920 1280 1170 T2560 1170" fill="none" stroke="#1c5269" stroke-width="3" opacity=".45"/>
+  <g opacity=".36" fill="none" stroke="#5cc4d0"><circle cx="285" cy="720" r="190" stroke-width="3"/><circle cx="285" cy="720" r="155" stroke-width="1.5" stroke-dasharray="5 14"/><path d="M95 720H475 M285 530V910" stroke-width="1"/><circle cx="2270" cy="720" r="205" stroke-width="3"/><circle cx="2270" cy="720" r="168" stroke-width="1.5" stroke-dasharray="5 15"/><path d="M2065 720H2475 M2270 515V925" stroke-width="1"/></g>
+  <g opacity=".55"><path d="M185 370 L285 300 L385 370 L285 440Z" fill="none" stroke="#c6a66a" stroke-width="3"/><path d="M2175 1060 Q2270 900 2365 1060" fill="none" stroke="#c6a66a" stroke-width="4"/><path d="M2150 1060H2390 M2190 1025H2350" stroke="#c6a66a" stroke-width="3"/></g>
+  <g id="safe-area">
+    <rect x="507" y="508.5" width="1546" height="423" rx="24" fill="#071323" fill-opacity=".72" stroke="#4a9ba9" stroke-opacity=".55" stroke-width="2"/>
+    <rect x="523" y="524.5" width="1514" height="391" rx="16" fill="none" stroke="#d4b477" stroke-opacity=".35" stroke-width="1.5"/>
+    <g transform="translate(1280 590)"><circle r="38" fill="none" stroke="url(#gold)" stroke-width="3"/><circle r="26" fill="none" stroke="#6ed4d2" stroke-width="2" stroke-dasharray="4 6"/><path d="M-18 3 Q0 -23 18 3 Q0 27 -18 3Z" fill="none" stroke="#e9d39d" stroke-width="2.5"/><circle r="5" fill="#9af4f0"/></g>
+    <text x="1280" y="704" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="82" font-weight="700" letter-spacing="5" fill="#f4ead5">ECOS DO INEXPLICÁVEL</text>
+    <path d="M760 737H1800" stroke="url(#gold)" stroke-width="3"/><path d="M950 737l-14 -8v16z M1610 737l14 -8v16z" fill="#e4c486"/>
+    <text x="1280" y="794" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="600" letter-spacing="7" fill="#8ee4e2">MISTÉRIOS  •  CIÊNCIA  •  DESCOBERTAS</text>
+    <text x="1280" y="850" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" letter-spacing="3" fill="#d4dce6">EXPLORE O DESCONHECIDO. QUESTIONE O IMPOSSÍVEL.</text>
+  </g>
+  <g fill="none" stroke="#d1b477" stroke-width="2" opacity=".72"><path d="M555 690h-45m45 0l-12 -10m12 10l-12 10"/><path d="M2005 690h45m-45 0l12 -10m-12 10l12 10"/><circle cx="560" cy="820" r="7"/><circle cx="2000" cy="820" r="7"/></g>
+</svg>
