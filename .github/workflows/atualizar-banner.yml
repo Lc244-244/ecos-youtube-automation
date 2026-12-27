@@ -1,0 +1,52 @@
+name: Atualizar banner ECOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "comando.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  atualizar-banner:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar arquivos do repositório
+        uses: actions/checkout@v4
+
+      - name: Interpretar comando e validar imagem
+        id: comando
+        shell: bash
+        run: |
+          set -euo pipefail
+          comando="$(tr -d '\r' < comando.txt | xargs)"
+          if [[ "$comando" =~ ^troque[[:space:]]+o[[:space:]]+banner[[:space:]]+para[[:space:]]+([A-Za-z0-9._-]+\.(jpg|jpeg|png))$ ]]; then
+            arquivo="${BASH_REMATCH[1]}"
+          else
+            echo "Comando inválido ou vazio. Use: troque o banner para nome.jpg"
+            exit 1
+          fi
+          caminho="banners/$arquivo"
+          test -f "$caminho" || { echo "Arquivo não encontrado: $caminho"; exit 1; }
+          tamanho=$(stat -c%s "$caminho")
+          test "$tamanho" -le 6291456 || { echo "Imagem excede 6 MB."; exit 1; }
+          echo "arquivo=$caminho" >> "$GITHUB_OUTPUT"
+          echo "Arquivo selecionado: $caminho ($tamanho bytes)"
+
+      - name: Enviar banner ao serviço ECOS
+        env:
+          ADMIN_TOKEN: ${{ secrets.ECOS_ADMIN_API_TOKEN }}
+          ARQUIVO: ${{ steps.comando.outputs.arquivo }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ADMIN_TOKEN" || { echo "Falta configurar o segredo ECOS_ADMIN_API_TOKEN no GitHub."; exit 1; }
+          resposta=$(curl --silent --show-error --fail-with-body \
+            -H "x-admin-token: $ADMIN_TOKEN" \
+            -F "banner=@$ARQUIVO" \
+            https://ecos-youtube-automation.onrender.com/channel/banner)
+          echo "$resposta"
+          echo "$resposta" | grep -q '"ok":true' || { echo "O serviço não confirmou a troca."; exit 1; }
