@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "comando.txt"
+      - "banners/*.jpg"
+      - "banners/*.jpeg"
+      - "banners/*.png"
   workflow_dispatch:
 
 permissions:
@@ -22,36 +25,73 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          comando="$(tr -d '\r' < comando.txt | xargs)"
-          if [[ -z "$comando" || "$comando" == \#* ]]; then
-            echo "Nenhum comando de troca pendente."
+
+          comando="$(tr -d '\r' < comando.txt | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+
+          if [[ -z "$comando" || "$comando" == \\#* ]]; then
+            echo "Nenhum comando de troca pendente. Encerrando sem erro."
+            echo "arquivo=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [[ "$comando" =~ ^troque[[:space:]]+o[[:space:]]+banner[[:space:]]+para[[:space:]]+([A-Za-z0-9._-]+\.(jpg|jpeg|png))$ ]]; then
+
+          if [[ "$comando" =~ ^troque[[:space:]]+o[[:space:]]+banner[[:space:]]+para[[:space:]]+([A-Za-z0-9._-]+\\.(jpg|jpeg|png))$ ]]; then
             arquivo="${BASH_REMATCH[1]}"
           else
-            echo "Comando inválido ou vazio. Use: troque o banner para nome.jpg"
+            echo "Comando inválido: $comando"
+            echo "Formato correto: troque o banner para nome.jpg"
             exit 1
           fi
+
           caminho="banners/$arquivo"
-          test -f "$caminho" || { echo "Arquivo não encontrado: $caminho"; exit 1; }
+          test -f "$caminho" || { echo "Imagem não encontrada: $caminho"; exit 1; }
+
           tamanho=$(stat -c%s "$caminho")
           test "$tamanho" -le 6291456 || { echo "Imagem excede 6 MB."; exit 1; }
+
+          tipo=$(file --brief --mime-type "$caminho")
+          case "$tipo" in
+            image/jpeg|image/png) ;;
+            *) echo "Arquivo não é JPEG/PNG válido (tipo detectado: $tipo)."; exit 1 ;;
+          esac
+
+          dimensoes=$(identify -format '%w %h' "$caminho")
+          read -r largura altura <<< "$dimensoes"
+          test "$largura" -ge 2048 && test "$altura" -ge 1152 || {
+            echo "Imagem pequena demais: ${largura}x${altura}. Mínimo 2048x1152."
+            exit 1
+          }
+          awk -v w="$largura" -v h="$altura" 'BEGIN { r=w/h; if (r < 1.77 || r > 1.79) exit 1 }' || {
+            echo "A imagem precisa ter proporção 16:9. Detectado: ${largura}x${altura}."
+            exit 1
+          }
+
           echo "arquivo=$caminho" >> "$GITHUB_OUTPUT"
-          echo "Arquivo selecionado: $caminho ($tamanho bytes)"
+          echo "Imagem validada: $caminho (${largura}x${altura}, $tamanho bytes)."
 
       - name: Enviar banner ao serviço ECOS
         if: steps.comando.outputs.arquivo != ''
         env:
           ADMIN_TOKEN: ${{ secrets.ECOS_ADMIN_API_TOKEN }}
           ARQUIVO: ${{ steps.comando.outputs.arquivo }}
+          URL: https://ecos-youtube-automation.onrender.com
         shell: bash
         run: |
           set -euo pipefail
           test -n "$ADMIN_TOKEN" || { echo "Falta configurar o segredo ECOS_ADMIN_API_TOKEN no GitHub."; exit 1; }
-          resposta=$(curl --silent --show-error --fail-with-body \
+
+          echo "Verificando se o serviço ECOS está disponível..."
+          curl --silent --show-error --fail --retry 5 --retry-delay 20 --retry-all-errors \
+            "${URL}/health" >/dev/null
+
+          echo "Enviando $ARQUIVO para o YouTube..."
+          resposta=$(curl --silent --show-error --fail-with-body --retry 2 --retry-delay 5 \
             -H "x-admin-token: $ADMIN_TOKEN" \
             -F "banner=@$ARQUIVO" \
-            https://ecos-youtube-automation.onrender.com/channel/banner)
+            "${URL}/channel/banner")
+
           echo "$resposta"
-          echo "$resposta" | grep -q '"ok":true' || { echo "O serviço não confirmou a troca."; exit 1; }
+          echo "$resposta" | jq -e '.ok == true' >/dev/null || {
+            echo "O serviço não confirmou a troca do banner."
+            exit 1
+          }
+          echo "Banner enviado e confirmado pelo serviço ECOS."
