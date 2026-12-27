@@ -28,13 +28,13 @@ jobs:
 
           comando="$(tr -d '\r' < comando.txt | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 
-          if [[ -z "$comando" || "$comando" == \\#* ]]; then
+          if [[ -z "$comando" || "$comando" == \#* ]]; then
             echo "Nenhum comando de troca pendente. Encerrando sem erro."
             echo "arquivo=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          if [[ "$comando" =~ ^troque[[:space:]]+o[[:space:]]+banner[[:space:]]+para[[:space:]]+([A-Za-z0-9._-]+\\.(jpg|jpeg|png))$ ]]; then
+          if [[ "$comando" =~ ^troque[[:space:]]+o[[:space:]]+banner[[:space:]]+para[[:space:]]+([A-Za-z0-9._-]+\.(jpg|jpeg|png))$ ]]; then
             arquivo="${BASH_REMATCH[1]}"
           else
             echo "Comando inválido: $comando"
