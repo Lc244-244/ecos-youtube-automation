@@ -1,0 +1,80 @@
+const express = require("express");
+const { google } = require("googleapis");
+const crypto = require("node:crypto");
+
+const app = express();
+app.disable("x-powered-by");
+
+const required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "SESSION_SECRET"];
+const missing = required.filter((key) => !process.env[key]);
+
+function oauthClient() {
+  return new google.auth.OAuth2(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    process.env.GOOGLE_REDIRECT_URI
+  );
+}
+
+const sessions = new Map();
+
+app.get("/health", (_req, res) => {
+  res.json({
+    ok: true,
+    service: "ECOS YouTube Automation",
+    stage: missing.length ? "needs_configuration" : "ready_for_oauth",
+    missing
+  });
+});
+
+app.get("/auth/google", (req, res) => {
+  if (missing.length) {
+    return res.status(503).json({ ok: false, error: "Configuração incompleta", missing });
+  }
+
+  const state = crypto.randomBytes(24).toString("hex");
+  sessions.set(state, { createdAt: Date.now() });
+
+  const url = oauthClient().generateAuthUrl({
+    access_type: "offline",
+    prompt: "consent",
+    include_granted_scopes: true,
+    scope: ["https://www.googleapis.com/auth/youtube"]
+    , state
+  });
+
+  res.redirect(url);
+});
+
+app.get("/oauth2callback", async (req, res) => {
+  const { code, state, error } = req.query;
+  if (error) return res.status(400).send("Autorização Google cancelada ou recusada.");
+  if (!state || !sessions.has(String(state))) {
+    return res.status(400).send("Estado OAuth inválido ou expirado.");
+  }
+
+  sessions.delete(String(state));
+
+  try {
+    const { tokens } = await oauthClient().getToken(String(code));
+    // O token é mantido apenas em memória neste protótipo. Persistência segura
+    // deverá ser configurada no host antes de reinícios/deploys.
+    app.locals.oauthTokens = tokens;
+    res.send("Canal autorizado. Retorne ao painel para verificar o estado.");
+  } catch (err) {
+    console.error("Falha no callback OAuth:", err.message);
+    res.status(500).send("Não foi possível concluir a autorização.");
+  }
+});
+
+app.get("/auth/status", (_req, res) => {
+  const tokens = app.locals.oauthTokens;
+  res.json({
+    authorized: Boolean(tokens && (tokens.refresh_token || tokens.access_token)),
+    persistence: "memory_only_prototype"
+  });
+});
+
+app.listen(process.env.PORT || 3000, () => {
+  console.log("ECOS YouTube Automation iniciado.");
+});
