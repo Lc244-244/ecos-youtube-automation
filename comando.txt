@@ -1,1 +1,1 @@
-# Aguardando comando. Exemplo: troque o banner para natal.jpg
+# Aguardando comando de troca do banner. Nenhuma alteração pendente.
