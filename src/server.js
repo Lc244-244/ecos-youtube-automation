@@ -60,7 +60,9 @@ app.get("/oauth2callback", async (req, res) => {
   res.set("Cache-Control", "no-store");
   const { code, state, error } = req.query;
   if (error) return res.status(400).send("Autorização Google cancelada ou recusada.");
-  if (!code || !state || !sessions.has(String(state))) {
+  const pending = state ? sessions.get(String(state)) : null;
+  if (!code || !pending || Date.now() - pending.createdAt > OAUTH_STATE_TTL_MS) {
+    if (state) sessions.delete(String(state));
     return res.status(400).send("Estado OAuth inválido ou expirado.");
   }
 
