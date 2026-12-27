@@ -10,7 +10,7 @@ const app = express();
 const upload = multer({ dest: os.tmpdir(), limits: { fileSize: 6 * 1024 * 1024 }, fileFilter: (_req, file, cb) => cb(null, ["image/jpeg", "image/png"].includes(file.mimetype)) });
 app.disable("x-powered-by");
 
-const required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "SESSION_SECRET"];
+const required = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "SESSION_SECRET", "ADMIN_API_TOKEN"];
 const missing = required.filter((key) => !process.env[key]);
 
 function oauthClient() {
@@ -44,8 +44,8 @@ app.get("/auth/google", (req, res) => {
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: true,
-    scope: ["https://www.googleapis.com/auth/youtube"]
-    , state
+    scope: ["https://www.googleapis.com/auth/youtube"],
+    state
   });
 
   res.redirect(url);
@@ -72,12 +72,25 @@ app.get("/oauth2callback", async (req, res) => {
   }
 });
 
-app.post("/channel/banner", upload.single("banner"), async (req, res) => {
+app.post("/channel/banner", (req, res, next) => {
+  const supplied = req.get("x-admin-token") || "";
+  const expected = process.env.ADMIN_API_TOKEN || "";
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(expected);
+  if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ ok: false, error: "Acesso administrativo não autorizado." });
+  }
+  next();
+}, upload.single("banner"), async (req, res) => {
   const tokens = app.locals.oauthTokens;
   if (!tokens) return res.status(401).json({ ok: false, error: "Canal ainda não autorizado." });
   if (!req.file) return res.status(400).json({ ok: false, error: "Envie um arquivo JPEG ou PNG de até 6 MB no campo banner." });
 
   try {
+    const signature = await fs.promises.readFile(req.file.path);
+    const isJpeg = signature.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
+    const isPng = signature.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    if (!isJpeg && !isPng) return res.status(400).json({ ok: false, error: "O conteúdo do arquivo não é um JPEG/PNG válido." });
     const auth = oauthClient();
     auth.setCredentials(tokens);
     const youtube = google.youtube({ version: "v3", auth });
